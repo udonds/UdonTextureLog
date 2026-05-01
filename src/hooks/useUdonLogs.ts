@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { getSupabase, isSupabaseConfigured } from '../lib/supabase'
+import { logToInsertRow, rowToUdonLog, type UdonLogRow } from '../lib/udonLogDb'
 import type { UdonCondition, UdonLog, UdonTexture } from '../types'
 
 const STORAGE_KEY = 'udon-texture-logs'
@@ -126,51 +128,141 @@ export interface CreateUdonLogInput {
   overallRating: number
 }
 
-export function useUdonLogs() {
+export function useUdonLogs(remoteUserId: string | null) {
   const [logs, setLogs] = useState<UdonLog[]>([])
+  const [logsLoading, setLogsLoading] = useState(false)
+  const [logsError, setLogsError] = useState<string | null>(null)
+
+  const useRemote =
+    isSupabaseConfigured() && remoteUserId !== null && getSupabase() !== null
 
   useEffect(() => {
-    let next = loadFromStorage()
-    if (next.length === 0) {
-      next = createDummyLogs()
-      persist(next)
-    }
-    setLogs(next)
-  }, [])
+    let cancelled = false
 
-  const addLog = useCallback((input: CreateUdonLogInput) => {
-    const entry: UdonLog = {
-      id: crypto.randomUUID(),
-      storeName: input.storeName.trim(),
-      menuName: input.menuName.trim(),
-      date: input.date,
-      condition: input.condition,
-      texture: { ...input.texture },
-      overallRating: clampRating(input.overallRating),
-      createdAt: Date.now(),
+    async function loadRemote() {
+      const supabase = getSupabase()
+      if (!supabase || !remoteUserId) return
+      setLogsLoading(true)
+      setLogsError(null)
+      const { data, error } = await supabase
+        .from('udon_logs')
+        .select('*')
+        .eq('user_id', remoteUserId)
+        .order('created_at', { ascending: false })
+      if (cancelled) return
+      if (error) {
+        setLogsError(error.message)
+        setLogs([])
+      } else {
+        const rows = (data ?? []) as UdonLogRow[]
+        setLogs(rows.map(rowToUdonLog))
+      }
+      setLogsLoading(false)
     }
-    setLogs((prev) => {
-      const next = [entry, ...prev]
-      persist(next)
-      return next
-    })
-    return entry
-  }, [])
 
-  const removeLog = useCallback((id: string) => {
-    setLogs((prev) => {
-      const next = prev.filter((l) => l.id !== id)
-      persist(next)
-      return next
-    })
-  }, [])
+    function loadLocal() {
+      setLogsLoading(true)
+      setLogsError(null)
+      let next = loadFromStorage()
+      if (next.length === 0) {
+        next = createDummyLogs()
+        persist(next)
+      }
+      setLogs(next)
+      setLogsLoading(false)
+    }
+
+    if (useRemote) {
+      void loadRemote()
+    } else {
+      loadLocal()
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [useRemote, remoteUserId])
+
+  const addLog = useCallback(
+    (input: CreateUdonLogInput) => {
+      const entry: UdonLog = {
+        id: crypto.randomUUID(),
+        storeName: input.storeName.trim(),
+        menuName: input.menuName.trim(),
+        date: input.date,
+        condition: input.condition,
+        texture: { ...input.texture },
+        overallRating: clampRating(input.overallRating),
+        createdAt: Date.now(),
+      }
+
+      if (useRemote && remoteUserId) {
+        const supabase = getSupabase()
+        if (!supabase) return entry
+
+        void (async () => {
+          setLogsError(null)
+          const row = logToInsertRow(remoteUserId, entry)
+          const { error } = await supabase.from('udon_logs').insert(row)
+          if (error) {
+            setLogsError(error.message)
+            return
+          }
+          setLogs((prev) => [entry, ...prev])
+        })()
+        return entry
+      }
+
+      setLogs((prev) => {
+        const next = [entry, ...prev]
+        persist(next)
+        return next
+      })
+      return entry
+    },
+    [remoteUserId, useRemote],
+  )
+
+  const removeLog = useCallback(
+    (id: string) => {
+      if (useRemote && remoteUserId) {
+        const supabase = getSupabase()
+        if (!supabase) return
+
+        void (async () => {
+          setLogsError(null)
+          const { error } = await supabase
+            .from('udon_logs')
+            .delete()
+            .eq('id', id)
+            .eq('user_id', remoteUserId)
+          if (error) {
+            setLogsError(error.message)
+            return
+          }
+          setLogs((prev) => prev.filter((l) => l.id !== id))
+        })()
+        return
+      }
+
+      setLogs((prev) => {
+        const next = prev.filter((l) => l.id !== id)
+        persist(next)
+        return next
+      })
+    },
+    [remoteUserId, useRemote],
+  )
 
   return useMemo(
     () => ({
       logs,
       addLog,
       removeLog,
+      logsLoading,
+      logsError,
+      storageMode: useRemote ? ('remote' as const) : ('local' as const),
     }),
-    [logs, addLog, removeLog],
+    [logs, addLog, removeLog, logsLoading, logsError, useRemote],
   )
 }

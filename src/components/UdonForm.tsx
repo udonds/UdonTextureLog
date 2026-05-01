@@ -21,6 +21,7 @@ const defaultTexture = (): UdonTexture => ({
 
 export interface UdonFormProps {
   onSave: (input: CreateUdonLogInput) => void
+  disabled?: boolean
 }
 
 const textureFields: {
@@ -39,7 +40,7 @@ const textureFields: {
   },
 ]
 
-export function UdonForm({ onSave }: UdonFormProps) {
+export function UdonForm({ onSave, disabled = false }: UdonFormProps) {
   const [storeName, setStoreName] = useState('')
   const [menuName, setMenuName] = useState('')
   const [date, setDate] = useState(todayYmd)
@@ -58,6 +59,7 @@ export function UdonForm({ onSave }: UdonFormProps) {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
+    if (disabled) return
     if (!storeName.trim() || !menuName.trim()) return
     onSave({
       storeName,
@@ -73,7 +75,8 @@ export function UdonForm({ onSave }: UdonFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm"
+      className={`flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm ${disabled ? 'pointer-events-none opacity-60' : ''}`}
+      aria-busy={disabled}
     >
       <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
         新規記録
