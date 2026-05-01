@@ -1,7 +1,11 @@
 import { Star } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import type { UdonCondition, UdonTexture } from '../types'
 import type { CreateUdonLogInput } from '../hooks/useUdonLogs'
+import {
+  UDON_MENU_OTHER_VALUE,
+  UDON_MENU_PRESETS,
+} from '../constants/udonMenus'
+import type { UdonCondition, UdonTexture } from '../types'
 
 function todayYmd(): string {
   const d = new Date()
@@ -40,17 +44,28 @@ const textureFields: {
   },
 ]
 
+const defaultMenuSelect = UDON_MENU_PRESETS[0]
+
 export function UdonForm({ onSave, disabled = false }: UdonFormProps) {
   const [storeName, setStoreName] = useState('')
-  const [menuName, setMenuName] = useState('')
+  const [menuSelect, setMenuSelect] = useState<string>(defaultMenuSelect)
+  const [menuOtherText, setMenuOtherText] = useState('')
   const [date, setDate] = useState(todayYmd)
   const [condition, setCondition] = useState<UdonCondition>('hot')
   const [texture, setTexture] = useState<UdonTexture>(defaultTexture)
   const [overallRating, setOverallRating] = useState(3)
 
+  const resolvedMenuName = (): string => {
+    if (menuSelect === UDON_MENU_OTHER_VALUE) {
+      return menuOtherText.trim()
+    }
+    return menuSelect
+  }
+
   const reset = () => {
     setStoreName('')
-    setMenuName('')
+    setMenuSelect(defaultMenuSelect)
+    setMenuOtherText('')
     setDate(todayYmd())
     setCondition('hot')
     setTexture(defaultTexture())
@@ -60,7 +75,8 @@ export function UdonForm({ onSave, disabled = false }: UdonFormProps) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (disabled) return
-    if (!storeName.trim() || !menuName.trim()) return
+    const menuName = resolvedMenuName()
+    if (!storeName.trim() || !menuName) return
     onSave({
       storeName,
       menuName,
@@ -93,16 +109,43 @@ export function UdonForm({ onSave, disabled = false }: UdonFormProps) {
         />
       </label>
 
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium text-neutral-700">メニュー名</span>
-        <input
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor="udon-menu" className="font-medium text-neutral-700">
+          メニュー
+        </label>
+        <p className="text-xs leading-relaxed text-neutral-500">
+          トッピングは考慮せず、麺と出汁のベースに合う種類を選んでください（例:
+          わかめうどん（かけ出汁ベース）→かけうどん）。
+        </p>
+        <select
+          id="udon-menu"
           required
-          value={menuName}
-          onChange={(e) => setMenuName(e.target.value)}
-          className="rounded-lg border border-neutral-200 px-3 py-2 text-neutral-900 outline-none ring-neutral-400 focus:border-neutral-400 focus:ring-2"
-          placeholder="例：かけうどん"
-        />
-      </label>
+          value={menuSelect}
+          onChange={(e) => setMenuSelect(e.target.value)}
+          className="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-neutral-900 outline-none ring-neutral-400 focus:border-neutral-400 focus:ring-2"
+        >
+          {UDON_MENU_PRESETS.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+          <option value={UDON_MENU_OTHER_VALUE}>その他（入力）</option>
+        </select>
+        {menuSelect === UDON_MENU_OTHER_VALUE ? (
+          <label className="mt-2 flex flex-col gap-1">
+            <span className="text-xs font-medium text-neutral-600">
+              メニュー名（自由入力）
+            </span>
+            <input
+              required
+              value={menuOtherText}
+              onChange={(e) => setMenuOtherText(e.target.value)}
+              className="rounded-lg border border-neutral-200 px-3 py-2 text-neutral-900 outline-none ring-neutral-400 focus:border-neutral-400 focus:ring-2"
+              placeholder="例：天ぷらうどん"
+            />
+          </label>
+        ) : null}
+      </div>
 
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium text-neutral-700">日付</span>

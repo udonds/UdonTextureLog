@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoginScreen } from './components/LoginScreen'
 import { SupabaseAuthBar } from './components/SupabaseAuthBar'
 import { UdonChart } from './components/UdonChart'
 import { UdonForm } from './components/UdonForm'
@@ -45,6 +46,15 @@ export default function App() {
     downloadCsv(`udon-texture-log-${todayYmd()}.csv`, csv)
   }
 
+  if (supabaseOn && (authLoading || !session)) {
+    return (
+      <LoginScreen
+        authLoading={authLoading}
+        signInWithOtp={signInWithOtp}
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900">
       <header className="border-b border-neutral-200 bg-white">
@@ -62,8 +72,6 @@ export default function App() {
               <SupabaseAuthBar
                 configured={supabaseOn}
                 session={session}
-                loading={authLoading}
-                signInWithOtp={signInWithOtp}
                 signOut={signOut}
               />
               <button
@@ -76,15 +84,18 @@ export default function App() {
               </button>
             </div>
           </div>
-          {supabaseOn && !authLoading && !session ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 sm:text-sm">
-              ログインすると PC とスマホで同じ記録を共有できます（未ログイン時はこの端末の
-              localStorage のみ）。
-            </p>
-          ) : null}
           {supabaseOn && session ? (
             <p className="text-xs text-neutral-500 sm:text-sm">
               保存先: クラウド（Supabase） / このアカウント専用
+            </p>
+          ) : null}
+          {!supabaseOn ? (
+            <p className="text-xs text-neutral-500 sm:text-sm">
+              保存先: このブラウザ（localStorage）。クラウド同期は
+              <code className="mx-1 rounded bg-neutral-100 px-1 py-0.5 text-[11px]">
+                .env
+              </code>
+              で Supabase を設定してください。
             </p>
           ) : null}
           {logsError ? (

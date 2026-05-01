@@ -13,6 +13,14 @@ export function getSupabase(): SupabaseClient | null {
   if (singleton) return singleton
   const url = import.meta.env.VITE_SUPABASE_URL!.trim()
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY!.trim()
-  singleton = createClient(url, key)
+  singleton = createClient(url, key, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      storageKey: 'udon-texture-supabase-auth',
+    },
+  })
   return singleton
 }
