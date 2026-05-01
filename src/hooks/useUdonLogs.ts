@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { UdonCondition, UdonLog, UdonTexture } from '../types'
 
-const STORAGE_KEY = 'udon-texture-logs-v2'
+const STORAGE_KEY = 'udon-texture-logs'
 
 function todayYmd(): string {
   const d = new Date()
